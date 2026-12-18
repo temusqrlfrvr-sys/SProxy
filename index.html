@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Web Viewer</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
       margin: 0;
@@ -62,15 +60,15 @@
 <body>
 
   <form id="urlForm" class="toolbar">
-    <input type="url" id="targetUrl" placeholder="https://example.com" required>
+    <input type="url" id="targetUrl" placeholder="https://google.com" required>
     <button type="submit" id="submitBtn">Go</button>
   </form>
 
   <div id="status">Ready. Enter a URL above to load the site.</div>
-  <iframe id="viewer" sandbox="allow-scripts allow-forms allow-popups"></iframe>
+  <iframe id="viewer" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
 
   <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxeDlA7I96COcytYx13UCXBkAau7MSbsaEVA--wn0cp9biiPtaDHUo8wIm5K7J9gTCgtw/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxdhYCIRb-Y9kHK-R33FKGkyBFj1DbwXEPelkwYIDoegty-JHOKIlNTvvfLO7pX8it4PQ/exec';
 
     const form = document.getElementById('urlForm');
     const urlInput = document.getElementById('targetUrl');
@@ -100,12 +98,9 @@
       });
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const targetUrl = urlInput.value.trim();
+    async function loadUrl(targetUrl) {
       if (!targetUrl) return;
-
+      urlInput.value = targetUrl;
       submitBtn.disabled = true;
       statusBar.textContent = `Loading ${targetUrl}...`;
 
@@ -123,6 +118,50 @@
       } finally {
         submitBtn.disabled = false;
       }
+    }
+
+    // Intercept link clicks and GET search forms inside the loaded page
+    viewer.addEventListener('load', () => {
+      try {
+        const doc = viewer.contentDocument;
+        if (!doc) return;
+
+        // Intercept all link clicks
+        doc.addEventListener('click', (e) => {
+          const link = e.target.closest('a');
+          if (link && link.href && link.href.startsWith('http')) {
+            e.preventDefault();
+            // Unwrap Google redirect links (/url?q=...) if present
+            const urlObj = new URL(link.href);
+            if (urlObj.hostname.includes('google.') && urlObj.pathname === '/url' && urlObj.searchParams.get('q')) {
+              loadUrl(urlObj.searchParams.get('q'));
+            } else {
+              loadUrl(link.href);
+            }
+          }
+        }, true);
+
+        // Intercept GET forms (such as Google Search bar)
+        doc.addEventListener('submit', (e) => {
+          const submittedForm = e.target;
+          if (submittedForm && (!submittedForm.method || submittedForm.method.toLowerCase() === 'get')) {
+            e.preventDefault();
+            const actionUrl = new URL(submittedForm.action || urlInput.value);
+            const formData = new FormData(submittedForm);
+            for (const [key, value] of formData.entries()) {
+              actionUrl.searchParams.set(key, value);
+            }
+            loadUrl(actionUrl.toString());
+          }
+        }, true);
+      } catch (err) {
+        console.warn('Could not attach iframe navigation listeners:', err);
+      }
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadUrl(urlInput.value.trim());
     });
   </script>
 
