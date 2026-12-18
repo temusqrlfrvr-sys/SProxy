@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apps Script URL Fetcher</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.5;
+    }
+    .input-group {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input[type="url"] {
+      flex: 1;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #0066cc;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:disabled {
+      background-color: #99c2ff;
+      cursor: not-allowed;
+    }
+    #output {
+      background: #f4f4f9;
+      padding: 15px;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      min-height: 50px;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Fetch URL via Apps Script</h2>
+  
+  <form id="urlForm" class="input-group">
+    <input type="url" id="targetUrl" placeholder="https://example.com" required>
+    <button type="submit" id="submitBtn">Fetch</button>
+  </form>
+
+  <div>
+    <strong>Response:</strong>
+    <pre id="output">Waiting for input...</pre>
+  </div>
+
+  <script>
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxma2997jtF61LfX34PcVsYaCoKep-ueiARNVikD1hLle4jUDAmXNSca6OuxNqmMQ8CfA/exec';
+
+    const form = document.getElementById('urlForm');
+    const urlInput = document.getElementById('targetUrl');
+    const submitBtn = document.getElementById('submitBtn');
+    const output = document.getElementById('output');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const targetUrl = urlInput.value.trim();
+      if (!targetUrl) return;
+
+      // Update UI state
+      submitBtn.disabled = true;
+      output.textContent = 'Fetching URL...';
+
+      try {
+        // Append the target URL as an encoded query parameter for doGet(e)
+        const requestUrl = `${APPS_SCRIPT_URL}?url=${encodeURIComponent(targetUrl)}`;
+
+        const response = await fetch(requestUrl);
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        output.textContent = JSON.stringify(data, null, 2);
+
+      } catch (error) {
+        output.textContent = `Error: ${error.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+
+</body>
+</html>
