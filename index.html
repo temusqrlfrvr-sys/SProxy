@@ -3,29 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Apps Script URL Fetcher</title>
+  <title>Web Viewer</title>
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      max-width: 600px;
-      margin: 40px auto;
-      padding: 0 20px;
-      line-height: 1.5;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
     }
-    .input-group {
+    .toolbar {
       display: flex;
       gap: 10px;
-      margin-bottom: 20px;
+      padding: 12px 16px;
+      background: #f4f4f9;
+      border-bottom: 1px solid #ddd;
+      align-items: center;
     }
     input[type="url"] {
       flex: 1;
-      padding: 10px;
+      padding: 8px 12px;
       font-size: 16px;
       border: 1px solid #ccc;
       border-radius: 4px;
     }
     button {
-      padding: 10px 20px;
+      padding: 8px 18px;
       font-size: 16px;
       background-color: #0066cc;
       color: white;
@@ -37,38 +44,39 @@
       background-color: #99c2ff;
       cursor: not-allowed;
     }
-    #output {
-      background: #f4f4f9;
-      padding: 15px;
-      border-radius: 4px;
-      border: 1px solid #ddd;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-      min-height: 50px;
+    #status {
+      font-size: 14px;
+      color: #555;
+      padding: 6px 16px;
+      background: #fff;
+      border-bottom: 1px solid #eee;
+    }
+    iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: white;
     }
   </style>
 </head>
 <body>
 
-  <h2>Fetch URL via Apps Script</h2>
-  
-  <form id="urlForm" class="input-group">
+  <form id="urlForm" class="toolbar">
     <input type="url" id="targetUrl" placeholder="https://example.com" required>
-    <button type="submit" id="submitBtn">Fetch</button>
+    <button type="submit" id="submitBtn">Go</button>
   </form>
 
-  <div>
-    <strong>Response:</strong>
-    <pre id="output">Waiting for input...</pre>
-  </div>
+  <div id="status">Ready. Enter a URL above to load the site.</div>
+  <iframe id="viewer" sandbox="allow-scripts allow-forms allow-popups"></iframe>
 
   <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyZt2YXC2hsEZIKcML_FryXHenM0axemVwUuJXyywtj9Wh0g28qFvy8bGiP2Jer9_yZKw/exec';
+    const APPS_SCRIPT_URL = 'https://google.com';
 
     const form = document.getElementById('urlForm');
     const urlInput = document.getElementById('targetUrl');
     const submitBtn = document.getElementById('submitBtn');
-    const output = document.getElementById('output');
+    const statusBar = document.getElementById('status');
+    const viewer = document.getElementById('viewer');
 
     function fetchViaJsonp(url) {
       return new Promise((resolve, reject) => {
@@ -84,7 +92,7 @@
         script.onerror = () => {
           delete window[callbackName];
           script.remove();
-          reject(new Error('Script load failed. Check your Apps Script URL or deployment.'));
+          reject(new Error('Failed to load script from Apps Script.'));
         };
 
         script.src = `${APPS_SCRIPT_URL}?url=${encodeURIComponent(url)}&callback=${callbackName}`;
@@ -99,13 +107,19 @@
       if (!targetUrl) return;
 
       submitBtn.disabled = true;
-      output.textContent = 'Fetching URL...';
+      statusBar.textContent = `Loading ${targetUrl}...`;
 
       try {
         const data = await fetchViaJsonp(targetUrl);
-        output.textContent = JSON.stringify(data, null, 2);
+
+        if (data.status === 'success' && data.html) {
+          viewer.srcdoc = data.html;
+          statusBar.textContent = `Loaded: ${data.requestedUrl} (HTTP ${data.httpStatus})`;
+        } else {
+          statusBar.textContent = `Error: ${data.message || 'Unknown error'}`;
+        }
       } catch (error) {
-        output.textContent = `Error: ${error.message}`;
+        statusBar.textContent = `Error: ${error.message}`;
       } finally {
         submitBtn.disabled = false;
       }
