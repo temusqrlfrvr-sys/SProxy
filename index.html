@@ -63,14 +63,13 @@
   </div>
 
   <script>
-    const APPS_SCRIPT_URL = 'https://google.com';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyZt2YXC2hsEZIKcML_FryXHenM0axemVwUuJXyywtj9Wh0g28qFvy8bGiP2Jer9_yZKw/exec';
 
     const form = document.getElementById('urlForm');
     const urlInput = document.getElementById('targetUrl');
     const submitBtn = document.getElementById('submitBtn');
     const output = document.getElementById('output');
 
-    // Helper function to bypass Google Apps Script CORS issues via JSONP
     function fetchViaJsonp(url) {
       return new Promise((resolve, reject) => {
         const callbackName = 'jsonp_cb_' + Date.now();
@@ -85,7 +84,7 @@
         script.onerror = () => {
           delete window[callbackName];
           script.remove();
-          reject(new Error('Script load failed. Ensure Apps Script is deployed as a New Version.'));
+          reject(new Error('Script load failed. Check your Apps Script URL or deployment.'));
         };
 
         script.src = `${APPS_SCRIPT_URL}?url=${encodeURIComponent(url)}&callback=${callbackName}`;
