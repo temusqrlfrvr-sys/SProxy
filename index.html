@@ -63,12 +63,35 @@
   </div>
 
   <script>
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxma2997jtF61LfX34PcVsYaCoKep-ueiARNVikD1hLle4jUDAmXNSca6OuxNqmMQ8CfA/exec';
+    const APPS_SCRIPT_URL = 'https://google.com';
 
     const form = document.getElementById('urlForm');
     const urlInput = document.getElementById('targetUrl');
     const submitBtn = document.getElementById('submitBtn');
     const output = document.getElementById('output');
+
+    // Helper function to bypass Google Apps Script CORS issues via JSONP
+    function fetchViaJsonp(url) {
+      return new Promise((resolve, reject) => {
+        const callbackName = 'jsonp_cb_' + Date.now();
+        const script = document.createElement('script');
+
+        window[callbackName] = (data) => {
+          delete window[callbackName];
+          script.remove();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          delete window[callbackName];
+          script.remove();
+          reject(new Error('Script load failed. Ensure Apps Script is deployed as a New Version.'));
+        };
+
+        script.src = `${APPS_SCRIPT_URL}?url=${encodeURIComponent(url)}&callback=${callbackName}`;
+        document.body.appendChild(script);
+      });
+    }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -76,23 +99,12 @@
       const targetUrl = urlInput.value.trim();
       if (!targetUrl) return;
 
-      // Update UI state
       submitBtn.disabled = true;
       output.textContent = 'Fetching URL...';
 
       try {
-        // Append the target URL as an encoded query parameter for doGet(e)
-        const requestUrl = `${APPS_SCRIPT_URL}?url=${encodeURIComponent(targetUrl)}`;
-
-        const response = await fetch(requestUrl);
-
-        if (!response.ok) {
-          throw new Error(`HTTP error! Status: ${response.status}`);
-        }
-
-        const data = await response.json();
+        const data = await fetchViaJsonp(targetUrl);
         output.textContent = JSON.stringify(data, null, 2);
-
       } catch (error) {
         output.textContent = `Error: ${error.message}`;
       } finally {
